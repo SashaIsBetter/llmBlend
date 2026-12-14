@@ -151,10 +151,13 @@ struct GPU : QVulkanWindowRenderer {
     void *addr;
     ok(f->vkMapMemory(dev, memory, 0, req.size, 0, &addr));
     auto p = static_cast<Vertex *>(addr);
-    for (auto &m : w->scene.meshes)
+    for (auto &m : w->scene.meshes) {
+      bool gas = !w->plume.empty() && m.id == w->scene.gas["id"].toString();
       for (int j = 0; j < m.indices.size(); j++) {
         auto uv = m.corners.empty() ? manifold::vec2{} : m.corners[j];
         auto shade = m.shader.base;
+        if (gas)
+          shade = w->plume[m.indices[j] / 4];
         if (!m.shader.code.empty()) {
           int i = j - j % 3;
           auto x = m.points[m.indices[i]];
@@ -171,6 +174,7 @@ struct GPU : QVulkanWindowRenderer {
                  : m.texture == "bands" ? 2.f
                                         : 0.f}};
       }
+    }
     VkMappedMemoryRange range{VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE};
     range.memory = memory;
     range.size = VK_WHOLE_SIZE;

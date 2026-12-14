@@ -5,6 +5,7 @@
 #include <QtWidgets>
 struct View : QVulkanWindow {
   Scene scene;
+  QVector<Shading> plume;
   int generation = 0;
   bool wire = false;
   QString selected;

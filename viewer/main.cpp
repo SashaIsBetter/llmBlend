@@ -1,7 +1,9 @@
 #include "dynamics.h"
 #include "window.h"
 // Low-cost viewport representation. Offline tracing integrates the full grid.
-static void showPlume(Scene &s) {
+static void showPlume(View &view) {
+  auto &s = view.scene;
+  view.plume.clear();
   auto g = s.gas;
   if (g.empty())
     return;
@@ -18,6 +20,10 @@ static void showPlume(Scene &s) {
     float intensity = std::max(data[4 * i], data[4 * i + 1]);
     if (intensity < .08f)
       continue;
+    float fire = std::clamp((data[4 * i + 1] - .6f) * .85f, 0.f, 1.f);
+    V tint = V(.58f, .62f, .68f) * (1 - fire) +
+             V(1, .23f + .48f * fire, .09f) * fire;
+    view.plume.append(Shading{tint, .85f, 0.f, fire * fire * 3});
     V p = origin + V(i % nx + .5f, i / nx % ny + .5f, i / (nx * ny) + .5f) * h;
     float r = h * std::min(.8f, intensity * .45f);
     unsigned a = m.points.size();
@@ -320,7 +326,6 @@ int main(int argc, char **argv) {
     try {
       Scene next;
       next.build(doc, frame->value());
-      showPlume(next);
       if (!reset && v->scene.doc.value("camera") == doc.value("camera") &&
           v->scene.doc.value("name") == doc.value("name")) {
         next.eye = v->scene.eye;
@@ -328,6 +333,7 @@ int main(int argc, char **argv) {
       }
       before = bytes;
       v->scene = std::move(next);
+      showPlume(*v);
       auto bake = doc["dynamics"].toObject()["cache"].toObject();
       fps = std::clamp(bake["fps"].toInt(24), 1, 240);
       rateLabel->setText(QString::number(fps) + " FPS");
@@ -503,7 +509,16 @@ int main(int argc, char **argv) {
                          .arg(frame->maximum()));
     try {
       v->scene.pose(value);
-      showPlume(v->scene);
+      showPlume(*v);
+      if (!v->scene.gas.empty()) {
+        int total = 0;
+        for (const auto &m : v->scene.meshes)
+          total += int(m.indices.size() / 3);
+        status->setText(QString("%1 viewport triangles    •    %2 gas markers  "
+                                "  •    Render for volume shading")
+                            .arg(total)
+                            .arg(v->plume.size()));
+      }
       inspect();
       for (auto &m : v->scene.meshes)
         if (!m.bones.empty() ||
