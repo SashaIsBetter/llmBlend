@@ -1,0 +1,6 @@
+* text=auto
+*.sh text eol=lf
+release/launch-mac text eol=lf
+*.inc text eol=lf
+*.cmd text eol=crlf
+*.yml text eol=lf

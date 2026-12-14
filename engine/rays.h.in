@@ -1,0 +1,8 @@
+static const char *traceSource=R"TRACE(
+#define GPU_BUILD
+@RAY_SOURCE@
+)TRACE";
+static const char *gasSource=R"GAS(
+#define GPU_BUILD
+@GAS_SOURCE@
+)GAS";

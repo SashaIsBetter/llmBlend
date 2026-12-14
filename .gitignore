@@ -1,0 +1,12 @@
+/app/
+/build/
+/data/
+/deps/
+/integrations/
+/target/
+/dist/
+*.log
+*.lnk
+__pycache__/
+*.zip
+/stage/

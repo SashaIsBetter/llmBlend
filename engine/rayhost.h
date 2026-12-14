@@ -1,0 +1,9 @@
+#pragma once
+#include "scene.h"
+namespace ray {
+struct F4{float x,y,z,w;};
+using Buffer=std::vector<F4>;
+J device(); J dxrDevice();void dxr(const Buffer&,const Buffer&,const QVector<unsigned>&,unsigned*);
+void execute(const Buffer&,const Buffer&,const Buffer&,const QVector<unsigned>&,unsigned*,size_t,int);
+}
+

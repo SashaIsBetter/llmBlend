@@ -1,0 +1,64 @@
+name: Studio
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: studio-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - if: runner.os == 'Windows'
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          arch: win64_msvc2022_64
+      - if: runner.os == 'Windows'
+        run: ./release/windows.ps1
+      - if: runner.os == 'macOS'
+        run: bash release/mac.sh
+      - name: Isolated MCP regression tests
+        shell: bash
+        run: |
+          set -e
+          for test in precision modeling cage workflow production dynamics energy; do
+            python "tests/$test.py" app
+          done
+          python tests/update.py "$(python -c 'import sys,platform; print("macos-"+platform.machine() if sys.platform=="darwin" else "windows-x64")')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-${{ runner.os }}
+          path: dist/llmBlend-*.zip
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: studio-*
+          merge-multiple: true
+      - name: Publish tested platform archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-$GITHUB_RUN_NUMBER" llmBlend-*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "llmBlend build $GITHUB_RUN_NUMBER" --notes "Windows and macOS from $GITHUB_SHA" --latest
+
