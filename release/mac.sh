@@ -22,6 +22,15 @@ mkdir -p app data
 export CMAKE_PREFIX_PATH="$QT_ROOT_DIR"
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 cmake --build build --parallel 4
+ninja -C build -t commands engine | grep -E ' -c .*/engine/main.cpp$| -o .*/app/engine ' || true
+python3 - <<'PY'
+import json,subprocess
+bad=json.dumps({"scene":{}})+"\n"
+worker=subprocess.run(["app/engine"],input=bad*2,text=True,capture_output=True)
+print(worker.stderr)
+worker.check_returncode()
+assert [json.loads(row)["error"] for row in worker.stdout.splitlines()]==["invalid project"]*2
+PY
 cargo build --release --locked
 cp target/release/llmblend app/
 for f in app/llmblend app/engine app/viewer; do codesign --force --sign - "$f"; done
