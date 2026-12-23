@@ -1,4 +1,4 @@
-# llmBlend 0.6 | Windows and Apple Silicon
+# llmBlend 0.7 | Windows and Apple Silicon
 
 ## Run
 
@@ -6,19 +6,21 @@ Open **Open Studio.cmd** on Windows. The Windows demo package includes Ember, a 
 
 The development repository contains source, scripts and workflows. It excludes local projects, logs, dependencies, executable builds and credentials. Clean CI releases start with an empty project. Use the supplied Python generators to create examples. Keep the distribution together in a writable directory.
 
-## macOS build
+## Apple Silicon
 
-The Mac port uses the same C++20, Rust, Python, Qt, Jolt, Manifold, shader and MCP code. It targets Apple Silicon. It uses Unix sockets and file locking, Vulkan via MoltenVK, the system OpenCL framework when available, and FFmpeg with libx264 and FFprobe for H.264 sequences. DXR is Windows-specific. There is no native Metal ray tracing path. Devices without double-precision OpenCL need CPU liquid pressure and sculpt smoothing. GPU support, image parity and performance on Mac require testing on the actual hardware.
+The Mac build targets arm64 and macOS 14 or later. It shares the Rust service, C++ engine, Qt interface, Python client, scene files and MCP protocol with Windows. The Mac viewer uses Metal, offline rendering can trace triangles through Metal acceleration structures, and AVFoundation encodes H.264. The CPU reference is available independently. Double-precision OpenCL operations still require a compatible device.
 
-For a source build install Xcode command line tools, Homebrew, current stable Rust (1.89 or newer) and Python 3.11+. Run `bash release/mac.sh` from the checkout. It installs Homebrew dependencies, checks pinned archive hashes, builds the service, engine and viewer, and creates a distribution under dist. Launch the llmBlend.app inside that folder. The launcher needs its sibling app directory. The Mac distribution currently depends on Homebrew qtbase, vulkan-loader, molten-vk and ffmpeg. It is a development build without Apple notarization. The Mac MCP command is the absolute path to app/llmblend followed by mcp. The Python client picks the native executable on macOS. Keep scripts, MCP and viewer attached to the same distribution.
+Extract llmBlend-macos-arm64.zip to a writable folder and open llmBlend.app. The app contains its own Qt frameworks. It is ad hoc signed and lacks Apple notarization. Only install a build you trust. For an installation in /Applications configure the MCP command as /Applications/llmBlend.app/Contents/MacOS/llmblend with the single argument mcp. Projects and settings live under ~/Library/Application Support/llmBlend. LLMBLEND_HOME overrides that directory for isolated tests.
+
+To build from source install Xcode command line tools, Homebrew, stable Rust and Python 3.11+. Run bash release/mac.sh on Apple Silicon. The script installs build dependencies through Homebrew when QT_ROOT_DIR is unset. Run python3 tests/mac_bundle.py after packaging. A hosted runner without Metal ray tracing skips GPU execution. Run python3 tests/backend.py app metal on a compatible Mac to exercise all eight passes and compare to CPU.
 
 ## Releases and updates
 
 The Studio workflow runs isolated CPU tests on Windows and macOS for pushes to main. Only when both jobs pass can it publish a build-numbered GitHub release. Hardware tests run separately on compatible systems. Local changes only reach the release channel after a commit and push. The workflow requires GitHub Actions and release write permission.
 
-On a clean CI distribution the launcher checks for newer builds through the authenticated GitHub CLI and Python 3.11+. Private repository users need gh auth login. The updater matches repository, platform and increasing build number. It verifies the GitHub asset SHA-256 digest and tool catalog before swapping runtime files. It defers when the viewer, jobs or undo history are active. Previous files go to rollback-BUILD in that installation. Scene files and permissions are preserved. Keep backups. Repository administrators and release writers are trusted to publish executable code. The digest checks integrity. Independent publisher signing remains open.
+On a clean CI distribution the launcher checks for newer builds through the authenticated GitHub CLI and Python 3.11+. Private repository users need gh auth login. The updater matches repository, platform and increasing build number. It verifies the GitHub asset SHA-256 digest and tool catalog before swapping runtime files. It defers when the viewer, jobs or undo history are active. Windows keeps rollback-BUILD in the installation. Mac replaces the whole app and retains the previous bundle in a hidden sibling folder beginning with .llmBlend-previous-. Scene files and permissions are preserved. Keep backups. Repository administrators and release writers are trusted to publish executable code. The digest checks integrity. Independent publisher signing remains open.
 
-Create an empty updates.off file beside release.json to disable checks. Missing credentials, no connection or an unavailable release leave the installed app usable. A source checkout or locally created demo ZIP stays independent of the automatic release channel. The Python updater and bootstrap launcher remain fixed until manually replaced. GitHub release publishing and live cross-platform updates require a configured remote and successful CI.
+Use studio.status to inspect release metadata and the last check. Use studio.auto_update with enabled set to false or true to pause or resume startup checks. An empty updates.off in the Windows installation or the Mac support directory disables updates independently. Missing credentials, no connection or an unavailable release leave the installed app usable. A source checkout or locally created demo ZIP stays independent of the automatic release channel. The Windows bootstrap and updater require manual replacement. On Mac the launcher checks for Python in /opt/homebrew/bin and /usr/local/bin, then tries system Python if developer tools are installed. GitHub release publishing and live cross-platform updates require a configured remote and successful CI.
 
 ## Verification
 

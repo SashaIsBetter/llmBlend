@@ -92,7 +92,8 @@ void View::mouseReleaseEvent(QMouseEvent *e) {
 }
 int main(int argc, char **argv) {
   QApplication app(argc, argv);
-  QDir::setCurrent(QCoreApplication::applicationDirPath() + "/..");
+  QDir::setCurrent(qEnvironmentVariable("LLMBLEND_HOME",QCoreApplication::applicationDirPath() + "/.."));
+#ifndef __APPLE__
   QVulkanInstance instance;
   if (!instance.create()) {
     QMessageBox::critical(
@@ -100,6 +101,7 @@ int main(int argc, char **argv) {
         "Vulkan unavailable. Headless rendering remains available.");
     return 1;
   }
+#endif
   QMainWindow win;
   win.setWindowTitle("llmBlend   /   Studio");
   win.resize(1250, 820);
@@ -140,6 +142,7 @@ int main(int argc, char **argv) {
   auto body = new QHBoxLayout;
   layout->addLayout(body, 1);
   auto v = new View;
+#ifndef __APPLE__
   v->setVulkanInstance(&instance);
   auto devices = v->availablePhysicalDevices();
   int gpu = 0;
@@ -153,6 +156,7 @@ int main(int argc, char **argv) {
   v->setPhysicalDeviceIndex(gpu);
   if (v->supportedSampleCounts().contains(4))
     v->setSampleCount(4);
+#endif
   auto viewport = QWidget::createWindowContainer(v);
   viewport->setMinimumSize(420, 320);
   body->addWidget(viewport, 1);
@@ -190,8 +194,12 @@ int main(int argc, char **argv) {
   layout->addLayout(foot);
   foot->addWidget(status);
   foot->addStretch();
+#ifdef __APPLE__
+  foot->addWidget(label("Metal    /    Studio","muted"));
+#else
   foot->addWidget(label(
       "Vulkan    /    " + QString::fromUtf8(devices[gpu].deviceName), "muted"));
+#endif
   auto button = [&](QBoxLayout *box, QString text, auto fn) {
     auto b = new QPushButton(text);
     box->addWidget(b);
@@ -419,6 +427,9 @@ int main(int argc, char **argv) {
   device->addItems({"CPU", "GPU", "Auto", "Reference"});
 #ifdef _WIN32
   device->addItem("DXR");
+#elif defined(__APPLE__)
+  device->addItem("Metal");
+  device->setCurrentText("Auto");
 #endif
   device->setToolTip("Offline rendering backend");
   top->addWidget(device);

@@ -2,6 +2,12 @@ static const char *traceSource=R"TRACE(
 #define GPU_BUILD
 @RAY_SOURCE@
 )TRACE";
+#ifdef __APPLE__
+static const char *metalSource=R"MSL(
+#define LLMB_METAL
+@RAY_SOURCE@
+)MSL";
+#endif
 static const char *gasSource=R"GAS(
 #define GPU_BUILD
 @GAS_SOURCE@

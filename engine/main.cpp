@@ -1,5 +1,6 @@
 #include "dynamics.h"
 #include "rayhost.h"
+#include <QImageReader>
 #include <iostream>
 J auditImage(Scene &, J);
 J encodeVideo(J, QString);
@@ -31,11 +32,64 @@ int main(int argc, char **argv) {
       }
       scene.pose(num(a.value("frame")));
       QString op = req["op"].toString(), path = req["path"].toString();
-      if(op=="render.device"){
-        check(!a.contains("backend")||a["backend"]=="gpu"||a["backend"]=="dxr","select gpu or dxr");
-        result=a["backend"]=="dxr"?ray::dxrDevice():ray::device();
-      }
-      else if (op.startsWith("simulation.") || op == "fluid.surface")
+      if (op == "audit_outputs") {
+        bool passed = true;
+        A results;
+        auto paths = a["paths"].toArray(), frames = a["frames"].toArray();
+        check(!paths.empty() && frames.size() == paths.size() &&
+                  frames.size() <= 240,
+              "invalid job manifest");
+        for (int i = 0; i < paths.size(); i++) {
+          auto row = frames[i].toObject();
+          auto expected = row["sha256"].toString();
+          auto compute = row["compute"].toObject();
+          QFileInfo input(paths[i].toString());
+          QImage image;
+          if (input.isFile() && !input.isSymLink() &&
+              input.size() <= 100000000) {
+            QImageReader reader(input.absoluteFilePath(), "png");
+            if (reader.size() ==
+                QSize(row["width"].toInt(), row["height"].toInt()))
+              image = reader.read().convertToFormat(QImage::Format_RGB32);
+          }
+          QString hash;
+          if (!image.isNull())
+            hash = QString::fromLatin1(
+                QCryptographicHash::hash(
+                    QByteArrayView((const char *)image.constBits(),
+                                   image.sizeInBytes()),
+                    QCryptographicHash::Sha256)
+                    .toHex());
+          bool valid =
+              !hash.isEmpty() && hash == expected && compute["pass"].toBool() &&
+              (!a.contains("backend") || a["backend"] == compute["backend"]) &&
+              (!a["require_hardware"].toBool() ||
+               compute["hardware"].toBool()) &&
+              (!(a["require_verified"].toBool() || a.contains("max_error") ||
+                 a.contains("max_rmse")) ||
+               compute["verified"].toBool()) &&
+              (!a.contains("max_error") || compute["max_error"].toDouble(2) <=
+                                               real(a["max_error"], 0, 0, 1)) &&
+              (!a.contains("max_rmse") ||
+               compute["rmse"].toDouble(2) <= real(a["max_rmse"], 0, 0, 1));
+          passed &= valid;
+          results.append(J{{"frame", row["frame"]},
+                           {"sha256", hash},
+                           {"expected", expected},
+                           {"pass", valid},
+                           {"compute", compute}});
+        }
+        result = {{"frames", results}, {"pass", passed}};
+      } else if (op == "render.device") {
+        check(!a.contains("backend") || a["backend"] == "gpu" ||
+                  a["backend"] == "dxr" || a["backend"] == "metal",
+              "select gpu, metal or dxr");
+        result = a["backend"] == "metal" ? ray::metalDevice()
+                 : a["backend"] == "dxr" ? ray::dxrDevice()
+                                         : ray::device();
+        check(!a["require_hardware"].toBool() || result["hardware"].toBool(),
+              "dedicated ray tracing hardware required");
+      } else if (op.startsWith("simulation.") || op == "fluid.surface")
         result = dyn::run(scene, op, a);
       else if ((op == "glb" || op == "stl" || op == "export") &&
                a.contains("ids")) {
@@ -96,14 +150,25 @@ int main(int argc, char **argv) {
           }
         check(found, "object not found");
       } else if (op == "render") {
-        J stats;auto img = render(scene, a,&stats);
-        check(stats["pass"].toBool(),"GPU verification failed, use render.audit for details");
+        J stats;
+        auto img = render(scene, a, &stats);
+        check(stats["pass"].toBool(),
+              "GPU verification failed, use render.audit for details");
         QFile out(path);
         check(out.open(QIODevice::WriteOnly | QIODevice::NewOnly) &&
                   img.save(&out, "PNG"),
               "image write failed");
         result = {
-            {"compute",stats},{"path", path}, {"width", img.width()}, {"height", img.height()}};
+            {"compute", stats},
+            {"path", path},
+            {"width", img.width()},
+            {"height", img.height()},
+            {"sha256", QString::fromLatin1(
+                           QCryptographicHash::hash(
+                               QByteArrayView((const char *)img.constBits(),
+                                              img.sizeInBytes()),
+                               QCryptographicHash::Sha256)
+                               .toHex())}};
       } else if (op == "export") {
         scene.exportObj(path);
         result = {{"path", path}};

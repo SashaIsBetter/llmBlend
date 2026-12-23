@@ -237,12 +237,25 @@ QImage render(Scene &scene, J a, J *report) {
   QString backend = a["backend"].toString("cpu");
   if (!scene.gas.empty() && backend == "cpu")
     backend = "reference";
-  check(QStringList{"dxr", "gpu", "auto", "reference", "cpu"}.contains(backend),
-        "backend cpu, gpu, dxr, reference or auto required");
+  check(QStringList{"metal", "dxr", "gpu", "auto", "reference", "cpu"}.contains(
+            backend),
+        "backend cpu, gpu, metal, dxr, reference or auto required");
+  const bool hardware = a["require_hardware"].toBool();
+  const bool automatic = backend == "auto";
+  if (automatic && hardware) {
+#ifdef __APPLE__
+    backend = "metal";
+#else
+    backend = "dxr";
+#endif
+  }
+  check(!hardware || backend == "metal" || backend == "dxr",
+        "hardware requires metal, dxr or auto");
   bool verify =
       a["verify"].toBool() || a.contains("max_rmse") || a.contains("max_error");
-  check(!verify || backend == "dxr" || backend == "gpu" || backend == "auto",
-        "verification needs gpu, dxr or auto backend");
+  check(!verify || backend == "metal" || backend == "dxr" || backend == "gpu" ||
+            backend == "auto",
+        "verification needs gpu, metal, dxr or auto backend");
   if (backend == "cpu" &&
       std::any_of(meshes.cbegin(), meshes.cend(),
                   [](const Mesh &m) { return m.shader.transmission > 0; }))
@@ -256,9 +269,24 @@ QImage render(Scene &scene, J a, J *report) {
     J info;
     if (useGpu)
       try {
-        info = backend == "dxr" ? ray::dxrDevice() : ray::device();
+#ifdef __APPLE__
+        if (backend == "auto") {
+          try {
+            info = ray::metalDevice();
+            backend = "metal";
+          } catch (const std::exception &e) {
+            info = ray::device();
+            info["metal_fallback"] = e.what();
+          }
+        } else
+#endif
+          info = backend == "metal" ? ray::metalDevice()
+                 : backend == "dxr" ? ray::dxrDevice()
+                                    : ray::device();
+        check(!hardware || info["hardware"].toBool(),
+              "dedicated ray tracing hardware required");
       } catch (std::exception &e) {
-        if (backend == "dxr" || backend == "gpu" || verify)
+        if (!automatic || hardware || verify)
           throw;
         info["fallback"] = e.what();
         useGpu = false;
@@ -374,12 +402,14 @@ QImage render(Scene &scene, J a, J *report) {
     timer.restart();
     if (useGpu) {
       try {
-        if (backend == "dxr")
+        if (backend == "metal")
+          ray::metalTrace(tri, params, texels, pixels);
+        else if (backend == "dxr")
           ray::dxr(tri, params, texels, pixels);
         else
           ray::execute(nodes, tri, params, texels, pixels, w * h, samples);
       } catch (std::exception &e) {
-        if (backend == "dxr" || backend == "gpu" || verify)
+        if (!automatic || hardware || verify)
           throw;
         info["fallback"] = e.what();
         useGpu = false;
@@ -387,7 +417,11 @@ QImage render(Scene &scene, J a, J *report) {
     }
     if (useGpu)
       info["gpu_ms"] = timer.nsecsElapsed() / 1e6;
-    info["backend"] = useGpu ? (backend == "dxr" ? "dxr" : "gpu") : "reference";
+    info["backend"] =
+        useGpu ? (backend == "dxr" || backend == "metal" ? backend
+                                                         : QString("gpu"))
+               : QString("reference");
+    info["hardware"] = useGpu && info.value("hardware").toBool();
     info["verified"] = false;
     info["pass"] = true;
     if (!useGpu || verify) {

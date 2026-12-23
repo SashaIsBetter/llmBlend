@@ -321,7 +321,10 @@ struct Engine(Option<(Child, BufReader<ChildStdout>)>, Option<V>);
 impl Engine {
     fn eval(&mut self, doc: &V, op: &str, a: &V) -> ResultT<V> {
         let gpu = matches!(op, "render" | "render.audit")
-            && matches!(a["backend"].as_str(), Some("gpu" | "auto" | "dxr"));
+            && matches!(
+                a["backend"].as_str(),
+                Some("gpu" | "auto" | "dxr" | "metal")
+            );
         let compare = gpu
             && (a["verify"] == true || a.get("max_error").is_some() || a.get("max_rmse").is_some());
         // Keep comparison jobs out of the long-lived interactive GPU context.
@@ -480,7 +483,7 @@ impl Runtime {
         }
         lock.insert(
             id.clone(),
-            json!({"state":"running","paths":[],"total":end-start+1}),
+            json!({"state":"running","paths":[],"frames":[],"total":end-start+1}),
         );
         drop(lock);
         let doc = self.doc.clone();
@@ -497,7 +500,13 @@ impl Runtime {
                 let mut l = jobs.lock().unwrap();
                 let job = l.get_mut(&key).unwrap();
                 match result {
-                    Ok(v) => job["paths"].as_array_mut().unwrap().push(v["path"].clone()),
+                    Ok(v) => {
+                        job["paths"].as_array_mut().unwrap().push(v["path"].clone());
+                        job["frames"]
+                            .as_array_mut()
+                            .unwrap()
+                            .push(json!({"frame":i,"compute":v["compute"],"sha256":v["sha256"],"width":v["width"],"height":v["height"]}));
+                    }
                     Err(e) => {
                         job["state"] = json!("failed");
                         job["error"] = json!(e.to_string());
@@ -523,7 +532,7 @@ impl Runtime {
         let id = a["id"].as_str().unwrap_or("");
         let name = a["name"].as_str().unwrap_or("");
         let permission = match op {
-            "agent.unwrap" | "agent.retopology" | "agent.simulate" => "read",
+            "studio.status" | "agent.unwrap" | "agent.retopology" | "agent.simulate" => "read",
             "render.device" | "render.audit" => "render",
             _ if model::inspection(op) => "read",
             _ if op.starts_with("measure.") => "read",
@@ -538,7 +547,7 @@ impl Runtime {
             | "measure.verify" => "read",
             "scene.validate" | "scene.list_objects" | "project.inspect" | "geometry.inspect"
             | "geometry.vertices" | "material.inspect" | "project.list" | "project.compare"
-            | "project.history" | "job.status" => "read",
+            | "project.history" | "job.status" | "job.verify" => "read",
             _ => "write",
         };
         if Path::new("permissions.json").try_exists()? {
@@ -552,6 +561,39 @@ impl Runtime {
             {
                 return Err(format!("disabled by permissions.json: {permission}").into());
             }
+        }
+        if matches!(op, "studio.status" | "studio.auto_update") {
+            let exe = env::current_exe()?;
+            let bin = exe.parent().unwrap();
+            let manifest = if bin.ends_with("Contents/MacOS") {
+                bin.parent().unwrap().join("Resources/release.json")
+            } else {
+                bin.parent().unwrap().join("release.json")
+            };
+            let meta = if manifest.is_file() {
+                read(manifest.to_str().ok_or("release path")?)?
+            } else {
+                V::Null
+            };
+            let managed =
+                meta["repo"].as_str().is_some_and(|s| !s.is_empty()) && !Path::new(".git").exists();
+            if op == "studio.auto_update" {
+                if !managed {
+                    return Err("requires an installed GitHub release".into());
+                }
+                persist("data/update-settings.json", &a, true)?;
+            }
+            let enabled = read("data/update-settings.json").unwrap_or(json!({"enabled":true}))
+                ["enabled"]
+                == true
+                && !Path::new("updates.off").exists();
+            return Ok(
+                json!({"version":env!("CARGO_PKG_VERSION"),"os":env::consts::OS,"arch":env::consts::ARCH,
+                "release":meta,"managed":managed,"auto_update":managed&&enabled,
+                "last_update":read("data/update-status.json").ok(),
+                "viewer":self.viewer.as_mut().is_some_and(|v|matches!(v.try_wait(),Ok(None))),
+                "jobs_running":self.busy(),"undo":self.undo.len(),"redo":self.redo.len()}),
+            );
         }
         let path = format!("data/project-{name}.llmb");
         let snap = format!("data/checkpoint-{name}.llmb");
@@ -706,6 +748,22 @@ impl Runtime {
             }
             "render.image" => return self.engine.eval(&next, "render", &a),
             "render.submit" => return self.submit(&a),
+            "job.verify" => {
+                let job = self
+                    .jobs
+                    .lock()
+                    .unwrap()
+                    .get(id)
+                    .ok_or("unknown job")?
+                    .clone();
+                if job["state"] != "done" {
+                    return Err("job must be complete".into());
+                }
+                let mut args = a.clone();
+                args["paths"] = job["paths"].clone();
+                args["frames"] = job["frames"].clone();
+                return self.engine.eval(&self.doc, "audit_outputs", &args);
+            }
             "job.status" | "job.cancel" => {
                 let mut l = self.jobs.lock().unwrap();
                 let j = l.get_mut(id).ok_or("unknown job")?;

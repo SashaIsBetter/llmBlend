@@ -1,5 +1,32 @@
 // Shared OpenCL / C++ ray integrator. Float4 buffers use a fixed stride.
-#ifdef HARDWARE
+#if defined(LLMB_METAL)
+#include <metal_stdlib>
+#include <metal_raytracing>
+using namespace metal;
+using namespace metal::raytracing;
+typedef float3 F3;
+typedef float4 F4;
+#define MAKE float3
+struct Intersection {float t,u,v;int id;};
+inline Intersection metalCast(primitive_acceleration_structure geometry,float3 o,float3 d,float limit,int shadow){
+ Intersection hit={limit,0,0,-1};
+ if(limit<=1e-5f)return hit;
+ ray r;
+ r.origin=o;r.direction=d;r.min_distance=1e-5f;r.max_distance=limit;
+ intersector<triangle_data> query;
+ query.assume_geometry_type(geometry_type::triangle);
+ query.accept_any_intersection(shadow!=0);
+ auto result=query.intersect(r,geometry);
+ if(result.type==intersection_type::triangle){
+   hit.id=int(result.primitive_id)*14;
+   hit.t=result.distance;
+   hit.u=result.triangle_barycentric_coord.x;
+   hit.v=result.triangle_barycentric_coord.y;
+ }
+ return hit;
+}
+#define castRay(a,b,c,d,e,f) metalCast(geometry,c,d,e,f)
+#elif defined(HARDWARE)
 #define F3 float3
 #define F4 float4
 #define MAKE float3
@@ -55,14 +82,20 @@ inline F3 grey(float x){return MAKE(x,x,x);}
 inline float clamp1(float v){return fmax(0.f,fmin(1.f,v));}
 inline F3 unitVector(F3 a){return a*(1.f/sqrt(fmax(dot(a,a),1e-30f)));}
 #ifndef HARDWARE
-inline float random01(uint *s){
+#ifdef LLMB_METAL
+#define RNG_PTR thread uint *
+#else
+#define RNG_PTR uint *
+#endif
+inline float random01(RNG_PTR s){
  *s^=*s<<13;*s^=*s>>17;*s^=*s<<5;
  return (float)(*s>>8)*5.960464477539063e-8f;
 }
-inline F3 wiggle(uint *state){
+inline F3 wiggle(RNG_PTR state){
  float a=random01(state);float b=random01(state);float c=random01(state);
  return MAKE(a-.5f,b-.5f,c-.5f);
 }
+#ifndef LLMB_METAL
 typedef struct {float t,u,v;int id;} Intersection;
 inline Intersection castRay(BUF F4 *nodes,BUF F4 *tri,F3 origin,F3 dir,float limit,int shadow){
  Intersection hit={limit,0,0,-1};
@@ -95,6 +128,7 @@ inline Intersection castRay(BUF F4 *nodes,BUF F4 *tri,F3 origin,F3 dir,float lim
  return hit;
 }
 #endif
+#endif
 inline F3 skyRay(F3 d){
  float z=d[2]*.5f+.5f;
  return MAKE(.08f,.095f,.14f)+MAKE(.62f,.72f,.85f)*(z*z);
@@ -102,6 +136,8 @@ inline F3 skyRay(F3 d){
 inline float fifth(float x){return x*x*x*x*x;}
 #ifdef HARDWARE
 uint pixelRay(uint index){
+#elif defined(LLMB_METAL)
+inline uint pixelRay(primitive_acceleration_structure geometry,device const F4 *tri,device const F4 *cam,device const uint *atlas,uint index){
 #else
 inline uint pixelRay(BUF F4 *nodes,BUF F4 *tri,BUF F4 *cam,BUF uint *atlas,uint index){
 #endif
@@ -267,7 +303,16 @@ inline uint pixelRay(BUF F4 *nodes,BUF F4 *tri,BUF F4 *cam,BUF uint *atlas,uint 
  }
  return rgba;
 }
-#ifdef GPU_BUILD
+#ifdef LLMB_METAL
+kernel void traceMetal(primitive_acceleration_structure geometry [[buffer(0)]],
+ device const float4 *tri [[buffer(1)]],device const float4 *cam [[buffer(2)]],
+ device const uint *atlas [[buffer(3)]],device uint *pixels [[buffer(4)]],
+ uint2 gid [[thread_position_in_grid]]){
+ if(gid.x>=uint(cam[0].x)||gid.y>=uint(cam[0].y))return;
+ uint index=gid.y*uint(cam[0].x)+gid.x;
+ pixels[index]=pixelRay(geometry,tri,cam,atlas,index);
+}
+#elif defined(GPU_BUILD)
 __kernel void rayImage(BUF F4 *nodes,BUF F4 *tri,BUF F4 *cam,BUF uint *atlas,__global uint *output){
  uint index=get_global_id(0);
  if(index>=(uint)cam[0].x*(uint)cam[0].y)return;

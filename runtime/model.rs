@@ -12,7 +12,7 @@ pub const TOOLS:&[(&str,&str,&str)]=&[
  ("animation.sample","Measure world origins and bounds at requested frames and gate maximum sampled origin step.","id:s! frames:a! unit:s! max_step:n"),
  ("composite.set","Beauty postprocess DAG of {type,input,...}. Use empty nodes and output beauty to reset.","nodes:o! output:s!"),
  ("drawing.set","Replace normalized vector layers [{color,width,points,fill,start,end,offset,velocity,opacity}]. Width relative to height.","layers:a!"),
- ("render.audit","In-memory image verification. Pixel probes [[x,y]], SHA256, luminance and clipping. Up to 1024 square and 16 samples.","width:i height:i samples:i bounces:i pass:s frame:n exposure:n smooth_angle:n denoise:n backend:s verify:b max_rmse:n max_error:n seed:i timeout_seconds:i probes:a min_mean:n max_mean:n min_contrast:n expected_hash:s"),
+ ("render.audit","In-memory image verification. Pixel probes [[x,y]], SHA256, luminance and clipping. Up to 1024 square and 16 samples.","width:i height:i samples:i bounces:i pass:s frame:n exposure:n smooth_angle:n denoise:n backend:s require_hardware:b verify:b max_rmse:n max_error:n seed:i timeout_seconds:i probes:a min_mean:n max_mean:n min_contrast:n expected_hash:s"),
  ("poly.create","Create outward closed cage from XYZ vertices and polygon index arrays. Local coordinates.","id:s! unit:s! vertices:a! faces:a! material:s"),
  ("poly.inspect","Page stable cage vertices and polygon loops. Optional level overrides active level. Gate with min_quad_ratio or max_faces.","id:s! unit:s! start:i count:i level:i min_quad_ratio:n max_faces:i"),
  ("poly.loop","Trace opposite edges through quad strips from [a,b].","id:s! edge:a!"),

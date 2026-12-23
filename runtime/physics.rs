@@ -14,7 +14,7 @@ pub const TOOLS:&[(&str,&str,&str)]=&[
 ("simulation.inspect","Read SI definitions, cache identity, timing, per-frame body states, contact witnesses, field diagnostics and spring forces. Optional body or field id and particle page.","frame:i id:s start:i count:i"),
 ("simulation.verify","Check all frames in range against explicit absolute tolerances. Each check {metric,value,tolerance,comparison?,id?,frame?}. comparison equal, min or max. Body position.z, velocity.x, speed, field mass, max_speed, max_compression, escaped, max_strain, pin_error or global max_penetration, contacts, kinetic, potential. Coupled scenes also report combined_momentum.x, combined_kinetic and exchanges. Gas fields support smoke, smoke_z, heat, fuel, peak_heat and cpu_max_error.","checks:a! start:i end:i"),
 ("fluid.surface","Extract liquid at a baked frame as a separate editable mesh in world metres. cell is level-set spacing, radius is reconstruction support.","id:s! frame:i! new_id:s! cell:n! radius:n material:s"),
-("render.device","Probe OpenCL or request backend dxr for hardware DirectX Raytracing 1.1.","backend:s")
+("render.device","Probe gpu (OpenCL), dxr (Windows) or metal (Mac). require_hardware rejects devices without dedicated ray tracing.","backend:s require_hardware:b")
 ];
 pub fn edit(doc: &mut V, op: &str, mut a: V) -> ResultT<()> {
     if doc.get("dynamics").is_none() {

@@ -1,9 +1,18 @@
 #pragma once
 #include "scene.h"
+#include <QtWidgets>
+#ifdef __APPLE__
+#include <QRasterWindow>
+struct View : QRasterWindow {
+  QImage grab();
+  void paintEvent(QPaintEvent*) override;
+  void requestUpdate(){update();}
+#else
 #include <QVulkanFunctions>
 #include <QVulkanWindow>
-#include <QtWidgets>
 struct View : QVulkanWindow {
+  QVulkanWindowRenderer *createRenderer() override;
+#endif
   Scene scene;
   QVector<Shading> plume;
   int generation = 0;
@@ -11,7 +20,6 @@ struct View : QVulkanWindow {
   QString selected;
   QPointF last, down;
   std::function<void(QString)> select;
-  QVulkanWindowRenderer *createRenderer() override;
   Mat camera() {
     Mat p;
     p.perspective(scene.fov, float(width()) / std::max(1, height()),

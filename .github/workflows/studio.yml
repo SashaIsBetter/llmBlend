@@ -31,15 +31,24 @@ jobs:
       - if: runner.os == 'Windows'
         run: ./release/windows.ps1
       - if: runner.os == 'macOS'
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          arch: clang_64
+      - if: runner.os == 'macOS'
         run: bash release/mac.sh
       - name: Isolated MCP regression tests
         shell: bash
         run: |
           set -e
-          for test in precision modeling cage workflow production dynamics energy; do
+          for test in precision modeling cage workflow production dynamics energy backend; do
             python "tests/$test.py" app
           done
-          python tests/update.py "$(python -c 'import sys,platform; print("macos-"+platform.machine() if sys.platform=="darwin" else "windows-x64")')"
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            python tests/mac_bundle.py
+          else
+            python tests/update.py
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: studio-${{ runner.os }}

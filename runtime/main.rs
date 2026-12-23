@@ -25,7 +25,11 @@ fn stamp() -> u128 {
 }
 fn child(path: &str) -> Command {
     #[cfg(unix)]
-    let path = path.trim_end_matches(".exe");
+    let path = env::current_exe()
+        .expect("runtime executable")
+        .parent()
+        .unwrap()
+        .join(path.trim_start_matches("app/").trim_end_matches(".exe"));
     let mut c = Command::new(path);
     #[cfg(windows)]
     c.creation_flags(0x08000000);
@@ -283,7 +287,68 @@ fn mcp() -> ResultT<()> {
 }
 fn main() -> ResultT<()> {
     let exe = env::current_exe()?;
-    env::set_current_dir(exe.parent().unwrap().parent().unwrap())?;
+    let bin = exe.parent().unwrap();
+    if cfg!(target_os = "macos") && bin.ends_with("Contents/MacOS") {
+        let home = if let Some(location) = env::var_os("LLMBLEND_HOME") {
+            location.into()
+        } else {
+            std::path::PathBuf::from(env::var_os("HOME").ok_or("missing user home")?)
+                .join("Library/Application Support/llmBlend")
+        };
+        fs::create_dir_all(&home)?;
+        env::set_current_dir(&home)?;
+        env::set_var("LLMBLEND_HOME", env::current_dir()?);
+        let resources = bin.parent().unwrap().join("Resources");
+        if env::args_os()
+            .skip(1)
+            .all(|a| a.to_string_lossy().starts_with("-psn_"))
+        {
+            fs::create_dir_all("data")?;
+            // Avoid invoking the system Python shim on Macs without developer tools.
+            let python = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3"]
+                .into_iter()
+                .find(|p| Path::new(p).is_file())
+                .or_else(|| {
+                    Command::new("/usr/bin/xcode-select")
+                        .arg("-p")
+                        .output()
+                        .ok()
+                        .filter(|result| result.status.success())
+                        .map(|_| "/usr/bin/python3")
+                });
+            if let Some(python) = python {
+                let _ = Command::new(python)
+                    .arg("-I")
+                    .arg(resources.join("update.py"))
+                    .env(
+                        "PATH",
+                        "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+                    )
+                    .status();
+            }
+            let status = Command::new(&exe)
+                .args(["viewer.control", r#"{"focus":true}"#])
+                .status()?;
+            if !status.success() {
+                return Err("Studio launch failed".into());
+            }
+            return Ok(());
+        }
+        if !Path::new("permissions.json").exists() {
+            let bytes = fs::read(resources.join("permissions.json"))?;
+            match fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open("permissions.json")
+            {
+                Ok(mut f) => f.write_all(&bytes)?,
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+    } else {
+        env::set_current_dir(bin.parent().unwrap())?;
+    }
     fs::create_dir_all("data")?;
     let mut args = env::args().skip(1);
     match args.next().as_deref().unwrap_or("serve") {

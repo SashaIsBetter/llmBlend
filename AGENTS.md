@@ -47,3 +47,7 @@ Read STUDIO.md before cage, UV or production work. poly.inspect fingerprints app
 ## Advanced modeling
 
 Read MODELING.md for layer controls, procedural node contracts, spatial filters and comparison bounds. Use geometry.topology and paged geometry.faces, geometry.edges or sculpt.inspect before indexed edits. Supply the local fingerprint and project revision. Inspect modifier.inspect and procedural.inspect for numerical effects. For a reference mesh comparison, include geometry.deviation with bounded=true, an explicit tolerance, unit and appropriate world setting in the batch inspect array. Treat unresolved as a failed gate. Verify independent dimensions and topology as well. The Rill lamp is synthetic. Its editable recipes and checks are in python/rill.py.
+
+## Render verification in 0.7
+
+Query render.device with backend metal on Mac or dxr on Windows and require_hardware=true when mandatory. Use the same policy on render.audit, render.image and render.submit. Set verify=true to compare GPU output against the CPU reference. Inspect compute.backend, hardware, verified, rmse and max_error for the actual frame. After job.status reports done, call job.verify with the job id, backend and require_verified=true. Check pass and inspect failed frames. This checks saved file integrity and recorded evidence. Rerender to independently repeat the comparison. A valid hash cannot establish dimensional accuracy.

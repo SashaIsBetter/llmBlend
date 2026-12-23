@@ -1,7 +1,7 @@
 use super::*;
 const XYZ: &str = "position:v rotation:v scale:v";
 const MODEL:&str="id:s! kind:s size:v radius:n height:n tube:n top:n segments:i profile:a points:a divisions:i twist:n vertices:a faces:a source:s parent:s material:s hidden:b modifiers:a keys:a interpolation:s gravity:n velocity:n floor:n bones:a weights:a plane:s";
-const IMAGE: &str = "width:i height:i samples:i bounces:i frame:n exposure:n pass:s smooth_angle:n denoise:n backend:s verify:b max_rmse:n max_error:n seed:i timeout_seconds:i";
+const IMAGE: &str = "width:i height:i samples:i bounces:i frame:n exposure:n pass:s smooth_angle:n denoise:n backend:s require_hardware:b verify:b max_rmse:n max_error:n seed:i timeout_seconds:i";
 pub fn catalog() -> Vec<V> {
     let mut list = vec![];
     let mut add = |name: &str, description: &str, fields: &str| {
@@ -169,7 +169,14 @@ pub fn catalog() -> Vec<V> {
         "Queue an isolated still or inclusive frame range.",
         &format!("{IMAGE} start:i end:i"),
     );
-    add("job.status", "Get job progress and outputs.", "id:s!");
+    add(
+        "job.status",
+        "Get progress, paths, per-frame backend, hardware and numeric verification evidence.",
+        "id:s!",
+    );
+    add("job.verify","Decode saved PNGs from a completed job and check dimensions, pixel SHA-256 and recorded CPU comparison evidence. Error thresholds require verified renders.","id:s! backend:s require_hardware:b require_verified:b max_rmse:n max_error:n");
+    add("studio.status","Report runtime platform, package metadata, update policy, last update check and session blockers.","");
+    add("studio.auto_update","Enable or pause checks on the next packaged Studio launch. Never switches repository or restarts active work.","enabled:b!");
     add(
         "job.cancel",
         "Stop a queued job or cancel between frames.",

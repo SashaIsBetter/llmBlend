@@ -1,4 +1,4 @@
-# Dynamics and GPU rendering | 0.6.0
+# Dynamics and GPU rendering | 0.7.0
 
 Open **Cascade** in Studio and press Play. The timeline uses the baked start, end and fps. Select Flow to see particle count, mass and speed. Use the menu beside Render to choose the offline backend. The Vulkan viewport shows simplified surfaces. Author simulation settings with MCP or the Python Client.
 
@@ -66,3 +66,7 @@ Liquid backend gpu uses double-precision OpenCL for pressure multipliers and pos
 On Windows call render.device with backend dxr to probe DirectX Raytracing 1.1 and shader model 6.5. Use backend dxr on render.audit, render.image or render.submit to require inline hardware ray queries. Unsupported devices fail explicitly. Auto still selects OpenCL with CPU fallback. DXR builds triangle acceleration structures per render and uses the shared lighting integrator. Verification compares the result against CPU software traversal. Small scenes often favor OpenCL due to DXR setup costs.
 
 The supplied Ember report measured 34,496 cells on each of 37 frames. Worst grid disagreement was 0.00000596. At 320 × 240 with eight samples and zero secondary bounces, the hardware path differed from the reference on two pixels by at most one channel level. See data/ember-report.json and python/ember.py.
+
+## Render verification in 0.7
+
+Query render.device with backend metal on Mac or dxr on Windows and require_hardware=true when mandatory. Use the same policy on render.audit, render.image and render.submit. Set verify=true to compare GPU output against the CPU reference. Inspect compute.backend, hardware, verified, rmse and max_error for the actual frame. After job.status reports done, call job.verify with the job id, backend and require_verified=true. Check pass and inspect failed frames. This checks saved file integrity and recorded evidence. Rerender to independently repeat the comparison. A valid hash cannot establish dimensional accuracy.

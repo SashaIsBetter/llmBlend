@@ -9,6 +9,8 @@ class Client:
     def __init__(self, exe: Path = ROOT / "app/llmblend.exe") -> None:
         if sys.platform == "darwin" and exe.suffix == ".exe":
             exe = exe.with_suffix("")
+            if ROOT.name=="Resources" and not exe.exists():
+                exe=ROOT.parent/"MacOS/llmblend"
         self.process = subprocess.Popen([str(exe), "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         encoding="utf8", creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
         self.seq = 0

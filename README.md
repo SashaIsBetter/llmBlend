@@ -1,4 +1,6 @@
-# llmBlend Studio • Windows 0.6.0
+# llmBlend Studio • 0.7.0
+
+See [Platforms](PLATFORMS.md) for Apple Silicon, Windows, automatic updates and hardware verification.
 
 An independent C++ 3D engine with a Rust service, a Qt 6 Vulkan viewer, Python client and local MCP server. This build covers the central demonstration in PRD section 30. It is an early release. The full production requirements in section 35 remain open.
 
@@ -20,7 +22,7 @@ Open **Rill** from Studio to inspect the 22-part lamp. Its editable sculpt, proc
 
 ## Precision tools for agents
 
-See [AGENTS.md](AGENTS.md) for the measurement conventions and guarded editing workflow. The 0.6.0 build keeps mesh coordinates and transforms in double precision through measurement and OBJ export. Studio shows selected world XYZ dimensions in millimetres. Legacy files retain one scene unit per metre, consistent with the existing USD bridge. They do not acquire known real-world scale automatically.
+See [AGENTS.md](AGENTS.md) for the measurement conventions and guarded editing workflow. The 0.7.0 build keeps mesh coordinates and transforms in double precision through measurement and OBJ export. Studio shows selected world XYZ dimensions in millimetres. Legacy files retain one scene unit per metre, consistent with the existing USD bridge. They do not acquire known real-world scale automatically.
 
 Open **Verified fit** from Studio for the separate shaft and sleeve example with saved checks. Run python/fit_demo.py to evaluate its dimensions without touching the active scene. Adding --commit replaces the active scene with the example. The staged example in the saved project includes a precision.lock. The example script checks the transaction without automatically locking later changes.
 
@@ -68,7 +70,7 @@ Run python/show.py to attach. Running python/demo.py **replaces the active scene
 
 ## Operation reference
 
-See data/tools.json for all 143 signatures, descriptions and required arguments. Use the operation name as the CLI command or the first argument to Client.call. Unexpected fields fail validation. IDs and file stems use ASCII letters, digits, spaces, hyphens or underscores. Every command accepts an argument object. The CLI accepts a JSON argument or a dash for stdin. Errors raise ValueError in Python and produce a nonzero CLI exit code.
+See data/tools.json for all 146 signatures, descriptions and required arguments. Use the operation name as the CLI command or the first argument to Client.call. Unexpected fields fail validation. IDs and file stems use ASCII letters, digits, spaces, hyphens or underscores. Every command accepts an argument object. The CLI accepts a JSON argument or a dash for stdin. Errors raise ValueError in Python and produce a nonzero CLI exit code.
 
 - project.create replaces the current scene. project.inspect returns settings and object definitions, excluding heavy mesh arrays. project.save and project.snapshot create new files. project.open and project.restore accept a stem. project.compare returns changed object IDs. project.history shows recent operations and undo depth. Undo and redo store up to 48 session states. Reopening starts a new undo stack.
 - project.batch takes steps of the form {"op":"scene.modify","args":{"id":"Rotor","hidden":true}} and an optional revision from project.inspect. All edits succeed or none commit. Reads, viewer actions, disk operations and render requests go outside the batch. Successful edits return object count and revision.

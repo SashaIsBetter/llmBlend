@@ -13,6 +13,7 @@ void requireMF(HRESULT hr) {
         "Windows Media Foundation error " + QString::number(unsigned(hr), 16));
 }
 #else
+int encodeAppleMovie(const QString&,int,int,int,int,int,const std::function<QImage(int)>&);
 namespace {
 #endif
 struct Frame {
@@ -97,12 +98,8 @@ J encodeVideo(J a, QString path) {
   requireMF(in->SetUINT32(MF_MT_DEFAULT_STRIDE, UINT32(-4 * w)));
   requireMF(writer->SetInputMediaType(stream, in.Get(), nullptr));
   requireMF(writer->BeginWriting());
-#else
-  QProcess writer;
-  writer.start("ffmpeg",{"-nostdin","-loglevel","error","-f","rawvideo","-pix_fmt","bgra","-s",QString("%1x%2").arg(w).arg(h),"-r",QString::number(fps),"-i","pipe:0","-c:v","libx264","-b:v",QString::number(rate),"-pix_fmt","yuv420p","-movflags","+faststart",tmp});
-  check(writer.waitForStarted(),"FFmpeg unavailable");
 #endif
-  for (int i = 0; i < timeline.size(); i++) {
+  auto imageAt=[&](int i){
     auto frame = timeline[i];
     QImage image(frame.path);
     check(image.size() == reference.size(), "clip size mismatch");
@@ -113,8 +110,11 @@ J encodeVideo(J a, QString path) {
       painter.setOpacity(frame.amount);
       painter.drawImage(0, 0, overlay);
     }
-    image = image.convertToFormat(QImage::Format_RGB32);
+    return image.convertToFormat(QImage::Format_RGB32);
+  };
 #ifdef _WIN32
+  for(int i=0;i<timeline.size();i++){
+    auto image=imageAt(i);
     ComPtr<IMFMediaBuffer> buffer;
     DWORD size = w * h * 4;
     requireMF(MFCreateMemoryBuffer(size, &buffer));
@@ -131,13 +131,7 @@ J encodeVideo(J a, QString path) {
     requireMF(sample->SetSampleTime(t));
     requireMF(sample->SetSampleDuration(10000000ll * (i + 1) / fps - t));
     requireMF(writer->WriteSample(stream, sample.Get()));
-#else
-    auto size=image.sizeInBytes();
-    check(writer.write(reinterpret_cast<const char*>(image.constBits()),size)==size,"FFmpeg write failed");
-    while(writer.bytesToWrite()>size)check(writer.waitForBytesWritten(60000),"encoder stalled");
-#endif
   }
-#ifdef _WIN32
   requireMF(writer->Finalize());
   writer.Reset();
   ComPtr<IMFSourceReader> reader;
@@ -161,12 +155,7 @@ J encodeVideo(J a, QString path) {
   }
   reader.Reset();
 #else
-  writer.closeWriteChannel();
-  check(writer.waitForFinished(120000)&&writer.exitCode()==0,"FFmpeg encode failed");
-  QProcess probe;
-  probe.start("ffprobe",{"-v","error","-select_streams","v:0","-count_frames","-show_entries","stream=nb_read_frames","-of","csv=p=0",tmp});
-  check(probe.waitForFinished(120000)&&probe.exitCode()==0,"FFprobe failed");
-  int frames=probe.readAllStandardOutput().trimmed().toInt();
+  int frames=encodeAppleMovie(tmp,w,h,fps,rate,int(timeline.size()),imageAt);
 #endif
   check(frames == timeline.size(), "decoded frame count mismatch");
   check(QFile::rename(tmp, path), "cannot finalize video");
