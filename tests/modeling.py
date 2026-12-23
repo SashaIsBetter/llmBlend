@@ -42,7 +42,10 @@ def exercise(c):
     assert slide["inspections"][0]["fingerprint"]!=sig
     f("geometry.region",id="Block",unit="mm",faces=[v["index"] for v in faces["items"]],fingerprint=sig,inset=.2,distance=2)
     near(c.measure("Block","mm")["volume"],20*20*4+16*16*2)
-    assert "stale" in deny(f,"geometry.region",id="Block",unit="mm",faces=[3],fingerprint=sig,distance=2)
+    before=f("project.inspect")
+    reason=deny(f,"geometry.region",id="Block",unit="mm",faces=[3],fingerprint=sig,distance=2)
+    assert before==f("project.inspect"),"Rejected edit changed the project"
+    assert "stale" in reason,reason
     f("geometry.bake",id="Block",new_id="Baked")
     d=f("geometry.deviation",id="Block",other="Baked",unit="mm",tolerance=1e-8)
     assert d["pass"]
