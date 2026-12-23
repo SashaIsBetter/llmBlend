@@ -39,8 +39,13 @@ with tempfile.TemporaryDirectory(dir="build") as d:
             raise RuntimeError("Qt Cocoa platform plugin missing")
         for binary in ["viewer","engine"]:
             libs=subprocess.check_output(["otool","-L",runtime/binary],text=True)
-            if "/opt/homebrew/" in libs or "/Users/runner/" in libs:
-                raise RuntimeError(libs)
+            # otool prints the inspected binary's absolute path as a heading.
+            dependencies=[line.strip().split(" (compatibility version")[0]
+                          for line in libs.splitlines()[1:] if line.strip()]
+            external=[name for name in dependencies if not name.startswith(
+                ("/System/Library/","/usr/lib/","@loader_path/","@executable_path/","@rpath/"))]
+            if not dependencies or external:
+                raise RuntimeError(f"Unexpected dependencies in {binary}: {external}")
         subprocess.run(["codesign","--deep","--force","--sign","-",bundle],check=True)
         subprocess.run(["codesign","--verify","--deep","--strict",bundle],check=True)
         subprocess.run(["ditto","-c","-k","--keepParent",bundle,archive],check=True)

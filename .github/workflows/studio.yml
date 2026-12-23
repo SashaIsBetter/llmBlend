@@ -28,6 +28,7 @@ jobs:
         with:
           version: "6.8.3"
           arch: win64_msvc2022_64
+          cache: true
       - if: runner.os == 'Windows'
         run: ./release/windows.ps1
       - if: runner.os == 'macOS'
@@ -35,6 +36,7 @@ jobs:
         with:
           version: "6.8.3"
           arch: clang_64
+          cache: true
       - if: runner.os == 'macOS'
         run: bash release/mac.sh
       - name: Isolated MCP regression tests
