@@ -9,6 +9,14 @@ fi
 export PATH="$QT_ROOT_DIR/bin:$PATH"
 export MACOSX_DEPLOYMENT_TARGET=14.0
 [[ "$(uname -m)" == arm64 ]] || { echo "Apple Silicon required"; exit 1; }
+mkdir -p build
+if xcrun --find metal >/dev/null 2>&1 && xcrun metal --version >/dev/null 2>&1; then
+  cp engine/rays.inc build/trace.metal
+  xcrun metal -std=macos-metal2.3 -DLLMB_METAL=1 -c build/trace.metal -o build/trace.air
+  sed -n '/^const char \*studio=R"MSL(/,/^)MSL";/p' viewer/metal.mm | sed '1d;$d' > build/viewport.metal
+  grep -q 'shadeScene' build/viewport.metal
+  xcrun metal -std=macos-metal2.3 -c build/viewport.metal -o build/viewport.air
+fi
 python3 release/deps.py
 mkdir -p app data
 export CMAKE_PREFIX_PATH="$QT_ROOT_DIR"
@@ -17,12 +25,5 @@ cmake --build build --parallel 4
 cargo build --release --locked
 cp target/release/llmblend app/
 for f in app/llmblend app/engine app/viewer; do codesign --force --sign - "$f"; done
-if xcrun --find metal >/dev/null 2>&1 && xcrun metal --version >/dev/null 2>&1; then
-  cp engine/rays.inc build/trace.metal
-  xcrun metal -std=metal2.3 -DLLMB_METAL=1 -c build/trace.metal -o build/trace.air
-  sed -n '/^const char \*studio=R"MSL(/,/^)MSL";/p' viewer/metal.mm | sed '1d;$d' > build/viewport.metal
-  grep -q 'shadeScene' build/viewport.metal
-  xcrun metal -std=metal2.3 -c build/viewport.metal -o build/viewport.air
-fi
 python3 release/bundle.py
 
