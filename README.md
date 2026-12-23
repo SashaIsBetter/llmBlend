@@ -1,12 +1,25 @@
 # llmBlend Studio • 0.7.0
 
-See [Platforms](PLATFORMS.md) for Apple Silicon, Windows, automatic updates and hardware verification.
+llmBlend is a local 3D studio for people and AI agents. It combines a C++ engine, a Qt viewer, a Rust service, a Python client and 146 MCP tools.
 
-An independent C++ 3D engine with a Rust service, a Qt 6 Vulkan viewer, Python client and local MCP server. This build covers the central demonstration in PRD section 30. It is an early release. The full production requirements in section 35 remain open.
+## Download and run
+
+Anyone can download and run the public builds. No GitHub account or Blender installation is needed.
+
+| Platform | Download | First launch |
+| --- | --- | --- |
+| Windows x64 | [Windows ZIP](https://github.com/SashaIsBetter/llmBlend/releases/latest/download/llmBlend-windows-x64.zip) | Extract the whole ZIP to a writable folder and double-click **Open Studio.cmd**. The viewer needs a Vulkan driver and the Microsoft Visual C++ x64 runtime. |
+| Apple Silicon, macOS 14 or later | [Mac ZIP](https://github.com/SashaIsBetter/llmBlend/releases/latest/download/llmBlend-macos-arm64.zip) | Extract the ZIP and open **llmBlend.app**. The app is ad hoc signed and lacks Apple notarization. macOS may block it. |
+
+The first launch starts with an empty project. The examples below are optional. For an MCP client, use the absolute path to `app/llmblend.exe` on Windows or `llmBlend.app/Contents/MacOS/llmblend` on Mac with the single argument `mcp`. Only connect agents you trust to edit your active project.
+
+[Release history](https://github.com/SashaIsBetter/llmBlend/releases) · [Updates and platform setup](PLATFORMS.md) · [Agent guide](AGENTS.md) · [Feature status](PRD-STATUS.md)
+
+This is an early release. The native Mac build passed the automated suites. Hardware Metal ray tracing still needs validation on a compatible Mac.
 
 ## Smoke, fire and hardware ray tracing
 
-Open **Ember** in the Windows demo package. Scrub to frame 32 and select DXR beside Render to use hardware ray tracing. See [platform setup and updates](PLATFORMS.md), [simulation and verification](PHYSICS.md) and the [Ember generator](python/ember.py). On a clean install, use the generators to create the examples. The Apple Silicon port still requires a native build and hardware validation.
+Open **Ember** in the Windows demo package. Scrub to frame 32 and select DXR beside Render to use hardware ray tracing. See [platform setup and updates](PLATFORMS.md), [simulation and verification](PHYSICS.md) and the [Ember generator](python/ember.py). On a clean install, use the generators to create the examples.
 
 ## Dynamics and GPU rendering
 
@@ -32,7 +45,7 @@ Run tests/precision.py in the source workspace for isolated MCP tests of measure
 
 Extract the entire package into a writable folder. Double-click **Open Studio.cmd** to start the runtime and open the attached viewer. The AX-09 project contains an animated impeller. Click Play, drag to orbit, Shift-drag to pan, and scroll to zoom. Click the model or the object list to inspect parts. Use the dropdown to reassign a material, Transform to change coordinates, and Camera to restore the project camera. Render uses the project camera. Click Save as to make a new named copy.
 
-The viewer needs a Vulkan driver. The headless engine needs no graphics window or Blender installation. The build targets Windows x64 with the Microsoft Visual C++ runtime installed. This package was tested on the original development PC.
+The Windows viewer needs a Vulkan driver. The headless engine needs no graphics window or Blender installation. The build targets Windows x64 with the Microsoft Visual C++ runtime installed. This package was tested on the original development PC.
 
 The CLI starts the service automatically on first use. These PowerShell examples operate on the same active project as the viewer.
 
