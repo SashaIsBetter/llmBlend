@@ -392,8 +392,13 @@ impl Engine {
             };
         if !ok {
             if let Some((mut worker, _)) = self.0.take() {
-                let _ = worker.kill();
-                let _ = worker.wait();
+                if expired || worker.try_wait()?.is_none() {
+                    let _ = worker.kill();
+                }
+                let status = worker.wait();
+                if env::var_os("LLMBLEND_DIAGNOSTICS").is_some() {
+                    eprintln!("Engine stopped during {op}: {status:?}");
+                }
             }
             self.1 = None;
             if expired {

@@ -36,6 +36,9 @@ fn child(path: &str) -> Command {
     c.stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
+    if env::var_os("LLMBLEND_DIAGNOSTICS").is_some() {
+        c.stderr(Stdio::inherit());
+    }
     c
 }
 #[cfg(windows)]

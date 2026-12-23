@@ -40,6 +40,8 @@ jobs:
       - if: runner.os == 'macOS'
         run: bash release/mac.sh
       - name: Isolated MCP regression tests
+        env:
+          LLMBLEND_DIAGNOSTICS: "1"
         shell: bash
         run: |
           set -e
@@ -55,6 +57,24 @@ jobs:
             python tests/update.py || failed=1
           fi
           exit "$failed"
+      - name: Inspect native crash reports
+        if: failure() && runner.os == 'macOS'
+        run: |
+          sleep 3
+          for report in ~/Library/Logs/DiagnosticReports/engine*.ips; do
+            test -f "$report" || continue
+            python - "$report" <<'PY'
+          import json,sys
+          with open(sys.argv[1]) as f:
+              f.readline()
+              report=json.load(f)
+          print(report.get('exception'),report.get('asi'))
+          for t in report.get('threads',[]):
+              if t.get('triggered'):
+                  for frame in t['frames'][:24]:
+                      print(frame.get('symbol'),frame.get('symbolLocation'))
+          PY
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: studio-${{ runner.os }}
