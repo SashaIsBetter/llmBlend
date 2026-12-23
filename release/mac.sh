@@ -22,6 +22,17 @@ mkdir -p app data
 export CMAKE_PREFIX_PATH="$QT_ROOT_DIR"
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 cmake --build build --parallel 4
+cat > build/exception.cpp <<'CPP'
+#include <stdexcept>
+#include <cstdio>
+int main(){
+  try {throw std::runtime_error("exception check");}
+  catch(const std::exception& e){std::puts(e.what());return 0;}
+  catch(...){std::puts("uncategorized");return 1;}
+}
+CPP
+c++ -O3 build/exception.cpp -o build/exception
+build/exception || echo "Toolchain failed exception check"
 ninja -C build -t commands engine | grep -E ' -c .*/engine/main.cpp$| -o .*/app/engine ' || true
 python3 - <<'PY'
 import json,subprocess

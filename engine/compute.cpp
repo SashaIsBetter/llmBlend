@@ -168,7 +168,7 @@ J smoothCompute(Surface &s, J a) {
       device.execute(s.p, off, ids, args, it);
       gpu = true;
       report["device"] = device.name;
-    } catch (std::exception &e) {
+    } catch (std::runtime_error &e) {
       if (backend == "gpu")
         throw;
       report["fallback"] = e.what();

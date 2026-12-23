@@ -72,7 +72,7 @@ void gas(const Scene &s, const Step &t, QVector<J> &frames) {
       if (f && gpu) {
         try {
           device = ray::gasAdvance(state, a, t.sub);
-        } catch (std::exception &e) {
+        } catch (std::runtime_error &e) {
           if (backend == "gpu" || verify)
             throw;
           gpu = false;

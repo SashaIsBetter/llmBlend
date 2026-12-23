@@ -198,8 +198,12 @@ int main(int argc, char **argv) {
       } else
         result = scene.stats;
       result = {{"ok", result}};
-    } catch (std::exception &e) {
+    } catch (const std::runtime_error &e) {
       result = {{"error", e.what()}};
+    } catch (const std::exception &e) {
+      result = {{"error", e.what()}};
+    } catch (...) {
+      result = {{"error", "unclassified native engine error"}};
     }
     std::cout
         << QJsonDocument(result).toJson(QJsonDocument::Compact).constData()

@@ -280,7 +280,7 @@ struct Solver {
       try {
         device = ray::pressure(offset, ids, grad, rho, gpu);
         passes++;
-      } catch (std::exception &e) {
+      } catch (std::runtime_error &e) {
         if (o["backend"] == "gpu" || verify)
           throw;
         fallback = e.what();

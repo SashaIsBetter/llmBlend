@@ -274,7 +274,7 @@ QImage render(Scene &scene, J a, J *report) {
           try {
             info = ray::metalDevice();
             backend = "metal";
-          } catch (const std::exception &e) {
+          } catch (const std::runtime_error &e) {
             info = ray::device();
             info["metal_fallback"] = e.what();
           }
@@ -285,7 +285,7 @@ QImage render(Scene &scene, J a, J *report) {
                                     : ray::device();
         check(!hardware || info["hardware"].toBool(),
               "dedicated ray tracing hardware required");
-      } catch (std::exception &e) {
+      } catch (std::runtime_error &e) {
         if (!automatic || hardware || verify)
           throw;
         info["fallback"] = e.what();
@@ -408,7 +408,7 @@ QImage render(Scene &scene, J a, J *report) {
           ray::dxr(tri, params, texels, pixels);
         else
           ray::execute(nodes, tri, params, texels, pixels, w * h, samples);
-      } catch (std::exception &e) {
+      } catch (std::runtime_error &e) {
         if (!automatic || hardware || verify)
           throw;
         info["fallback"] = e.what();
